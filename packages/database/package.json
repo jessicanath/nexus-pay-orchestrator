@@ -1,0 +1,28 @@
+{
+  "name": "@nexus-pay/database",
+  "version": "1.0.0",
+  "description": "Prisma schema, migrations, and database client for NEXUS-PAY Orchestrator",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "prisma:generate": "prisma generate",
+    "prisma:migrate": "prisma migrate dev",
+    "prisma:migrate:deploy": "prisma migrate deploy",
+    "prisma:studio": "prisma studio",
+    "prisma:seed": "ts-node prisma/seed.ts",
+    "type-check": "tsc --noEmit"
+  },
+  "prisma": {
+    "seed": "ts-node prisma/seed.ts"
+  },
+  "dependencies": {
+    "@prisma/client": "5.15.0"
+  },
+  "devDependencies": {
+    "@types/node": "20.14.2",
+    "prisma": "5.15.0",
+    "ts-node": "10.9.2",
+    "typescript": "5.4.5"
+  }
+}

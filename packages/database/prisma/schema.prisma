@@ -1,0 +1,166 @@
+// NEXUS-PAY Orchestrator — Prisma Schema
+// Docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ─── Enums ────────────────────────────────────────────────────────────────────
+
+enum UserRole {
+  BUYER
+  SELLER
+  ADMIN
+}
+
+enum TransactionType {
+  TOPUP
+  PAYMENT
+  WITHDRAWAL
+  ESCROW_LOCK
+  ESCROW_RELEASE
+  ESCROW_DISPUTE
+  FEE
+  REFUND
+}
+
+enum TransactionStatus {
+  PENDING
+  PROCESSING
+  COMPLETED
+  FAILED
+  CANCELLED
+}
+
+enum EscrowStatus {
+  PENDING
+  FUNDED
+  RELEASED
+  DISPUTED
+  REFUNDED
+  CANCELLED
+}
+
+// ─── Models ───────────────────────────────────────────────────────────────────
+
+model User {
+  id           String   @id @default(uuid())
+  email        String   @unique
+  passwordHash String   @map("password_hash")
+  name         String
+  role         UserRole @default(BUYER)
+  isActive     Boolean  @default(true) @map("is_active")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  balance      Balance?
+  transactions Transaction[]
+  escrowsBuyer Escrow[]      @relation("EscrowBuyer")
+  escrowsSeller Escrow[]     @relation("EscrowSeller")
+  auditLogs    AuditLog[]
+
+  @@map("users")
+}
+
+model Balance {
+  id        String   @id @default(uuid())
+  userId    String   @unique @map("user_id")
+  available Decimal  @default(0) @db.Decimal(18, 7)
+  reserved  Decimal  @default(0) @db.Decimal(18, 7)
+  currency  String   @default("USDC")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("balances")
+}
+
+model Transaction {
+  id             String            @id @default(uuid())
+  userId         String            @map("user_id")
+  type           TransactionType
+  status         TransactionStatus @default(PENDING)
+  amount         Decimal           @db.Decimal(18, 7)
+  currency       String            @default("USDC")
+  description    String?
+  idempotencyKey String?           @unique @map("idempotency_key")
+  externalId     String?           @map("external_id")
+  metadata       Json?
+  createdAt      DateTime          @default(now()) @map("created_at")
+  updatedAt      DateTime          @updatedAt @map("updated_at")
+
+  user    User     @relation(fields: [userId], references: [id])
+  escrow  Escrow?  @relation(fields: [escrowId], references: [id])
+  escrowId String? @map("escrow_id")
+
+  @@index([userId])
+  @@index([status])
+  @@index([type])
+  @@index([createdAt])
+  @@map("transactions")
+}
+
+model Escrow {
+  id                 String       @id @default(uuid())
+  buyerId            String       @map("buyer_id")
+  sellerId           String       @map("seller_id")
+  amount             Decimal      @db.Decimal(18, 7)
+  currency           String       @default("USDC")
+  status             EscrowStatus @default(PENDING)
+  description        String
+  orderId            String?      @map("order_id")
+  stellarContractId  String?      @map("stellar_contract_id")
+  stellarTxHash      String?      @map("stellar_tx_hash")
+  releaseTxHash      String?      @map("release_tx_hash")
+  idempotencyKey     String?      @unique @map("idempotency_key")
+  disputeReason      String?      @map("dispute_reason")
+  metadata           Json?
+  createdAt          DateTime     @default(now()) @map("created_at")
+  updatedAt          DateTime     @updatedAt @map("updated_at")
+
+  buyer        User          @relation("EscrowBuyer", fields: [buyerId], references: [id])
+  seller       User          @relation("EscrowSeller", fields: [sellerId], references: [id])
+  transactions Transaction[]
+
+  @@index([buyerId])
+  @@index([sellerId])
+  @@index([status])
+  @@map("escrows")
+}
+
+model AuditLog {
+  id        String   @id @default(uuid())
+  userId    String?  @map("user_id")
+  action    String
+  entity    String
+  entityId  String?  @map("entity_id")
+  before    Json?
+  after     Json?
+  ipAddress String?  @map("ip_address")
+  userAgent String?  @map("user_agent")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user User? @relation(fields: [userId], references: [id])
+
+  @@index([userId])
+  @@index([entity, entityId])
+  @@index([createdAt])
+  @@map("audit_logs")
+}
+
+model IdempotencyRecord {
+  key        String   @id
+  response   Json
+  statusCode Int      @map("status_code")
+  createdAt  DateTime @default(now()) @map("created_at")
+  expiresAt  DateTime @map("expires_at")
+
+  @@index([expiresAt])
+  @@map("idempotency_records")
+}

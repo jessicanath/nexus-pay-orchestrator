@@ -1,0 +1,20 @@
+{
+  "name": "@nexus-pay/shared",
+  "version": "1.0.0",
+  "description": "Shared DTOs, enums, and utilities for NEXUS-PAY Orchestrator",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "dev": "tsc -p tsconfig.json --watch",
+    "type-check": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@types/node": "20.14.2",
+    "typescript": "5.4.5"
+  },
+  "dependencies": {
+    "class-transformer": "0.5.1",
+    "class-validator": "0.14.1"
+  }
+}
